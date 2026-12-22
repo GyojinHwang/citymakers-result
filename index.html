@@ -30,7 +30,7 @@
   .bar1 b { flex: 1; font: 400 18px/1 var(--title); letter-spacing: .5px; text-shadow: 0 1px 4px rgba(0,0,0,.5); }
   .lang { border: 2px solid var(--cyan); color: var(--cyan); background: rgba(10,21,48,.6); border-radius: 20px; padding: 5px 12px; font-weight: 800; font-size: 13px; }
   .mine { text-align: center; margin: 6px 0 8px; color: var(--cyan); font: 400 19px/1.2 var(--title); }
-  /* ① 흥미 그래프 — 태블릿 결과 화면 그래프 칸(바탕 110,1066 652×611)을 그 좌표 그대로 SVG로(휴대폰 폭에 맞춰 늘림) */
+  /* ① 흥미 그래프 — 태블릿 결과 화면 그래프 칸(바탕 110,1066 652×611) 좌표로 SVG(휴대폰 폭에 맞춰 늘림). ⚙️1.0.11.24 꼭짓점 묶음을 휴대폰용으로 키운 만큼 칸 높이만 늘림(graphGeom PLAB) */
   .graph { margin: 0 10px; }
   .graph svg { display: block; width: 100%; height: auto; }
   /* ② 결과 칸 — 태블릿 오른쪽 '결과' 칸과 같은 글(누구 줄 + 해석 6줄 + 흥미 아이콘) */
@@ -201,17 +201,15 @@
       return { l: f(left / W * 100), t: f(top / H * 100), w: f(iw / W * 100), h: f(ih / H * 100) };
     }
 
-    // ── 흥미 그래프: 태블릿 radar(jiana, 결과 새 모양 GRAPH_DY 14)와 같은 좌표·같은 반지름 규칙(graph-scale.js 'tablet') ──
+    // ── 흥미 그래프: 태블릿 radar(jiana)와 같은 좌표·같은 반지름 규칙(graph-scale.js 'tablet') · 꼭짓점 묶음도 같은 규칙(graph-scale.js labelLayout) ──
     //   그림 = 태블릿과 같은 바탕(riasec-bg)·거미줄(graph-base)·다각형 채움(JFILL)·흥미 아이콘·이름·점수. 화면 SVG와 이미지 저장(canvas)이 이 한 함수의 값을 같이 씀
-    var JLAB = { // 태블릿 app.js JLAB(Figma 88:1362) 그대로 [아이콘, 이름, 숫자] x,y,w,h
-      R: [[334, 1094, 63, 46], [410, 1106, 92, 21], [406, 1138, 59, 43]],
-      I: [[630, 1176, 36, 45], [591, 1231, 122, 21], [618, 1258, 59, 43]],
-      A: [[607, 1351, 53, 52], [576, 1414, 122, 21], [592, 1443, 59, 43]],
-      S: [[328, 1550, 68, 49], [373, 1554, 122, 21], [406, 1581, 59, 43]],
-      E: [[210, 1354, 50, 51], [160, 1415, 122, 21], [216, 1443, 59, 43]],
-      C: [[199, 1170, 36, 45], [160, 1225, 122, 21], [187, 1252, 59, 43]]
-    };
-    var GB = { x: 110, y: 1066, w: 652, h: 611 }; // 태블릿 .riasec-bg 자리(그래프 칸)
+    // ⚙️1.0.11.24 대표 지시(본부 창 12-22) 꼭짓점 묶음 = 태블릿과 같은 규칙(graph-scale.js labelLayout: 묶음 가운데 = 꼭짓점 방향 선 위 · 그래프 바깥과 거리 PLAB.gap 6개 같음)
+    //   + 어두운 판 위 흰 이름 · 유형색 점수(보라만 밝게 GNUM — WCAG 4.5 이상). 대표 OK "공개 페이지는 모바일이라 작으니 적당히": 휴대폰에선 그래프 칸이 태블릿의 0.52~0.7배로 보여서
+    //   묶음을 태블릿 좌표로 약 1.3배(아이콘 48→60 · 이름 22→28 · 점수 37→48) — 그만큼 그래프 칸을 위아래로 늘림(바탕 그림은 비율 그대로 덮기). 그래프 모양(값 → 꼴)·크기는 태블릿과 같음
+    var PLAB = { w: 150, h: 142, gap: 7, icon: 60, plTop: 50, edge: 12 };
+    var GNUM = { A: '#bf98ff' };
+    var GCX = 433.5, GCY = 1383, GRV = 173 + 7; // 그래프 가운데 · 꼭짓점(다각형이 가장 클 때 점 바깥 끝)
+    var GB = { x: 110, w: 652, h: 2 * (GRV + PLAB.gap + PLAB.h + PLAB.edge) }; GB.y = GCY - GB.h / 2; // 그래프 칸(태블릿 .riasec-bg 폭 그대로, 높이 = 묶음이 들어가게)
     var FILLS = [ // 태블릿 JFILL: 바탕 보라 + 그라데이션 4겹(다각형 상자 기준 x1,y1,x2,y2, [자리, 색, 불투명])
       '#7a64f5',
       [1, 0.75, 0.45, 0.55, [[0, '#ee3ff6', 1], [1, '#ee3ff6', 0]]],
@@ -220,25 +218,26 @@
       [0.4, 0, 0.55, 0.45, [[0, '#52d8f2', 1], [1, '#52d8f2', 0]]]
     ];
     function graphGeom() {
-      var GS = window.GraphScale, DY = 14, cx = 433.5, cy = 1369 + DY, R = 150, mode = GS.DEFAULT_MODE;
+      var GS = window.GraphScale, DY = GCY - 1369, cx = GCX, cy = GCY, R = 150, mode = GS.DEFAULT_MODE;
       var Rp = GS.tabletRout(R, mode), max = GS.maxOf(M.counts, TYPES), has = GS.any(M.counts, TYPES);
       var Pt = function (i, rr) { var a = (-90 + i * 60) * Math.PI / 180; return [cx + rr * Math.cos(a), cy + rr * Math.sin(a)]; };
       var pts = TYPES.map(function (t, i) { return Pt(i, Rp * GS.ratio(M.counts[t] || 0, max, mode, 'tablet')); });
       var base = TYPES.map(function (t, i) { return Pt(i, Rp * GS.f0(mode, 'tablet')); });
-      var labs = TYPES.map(function (t) {
-        var L0 = JLAB[t], ic0 = L0[0], nm = L0[1], nu = L0[2];
-        var ic = (t === 'R' || t === 'S') ? [ic0[0] + ic0[2] - 52, ic0[1] + ic0[3] / 2 - 26, 52, 52] : [ic0[0] + ic0[2] / 2 - 26, ic0[1] + ic0[3] - 52, 52, 52];
-        return { t: t, ic: [ic[0], ic[1] + DY, 52, 52], nm: [nm[0] + nm[2] / 2, nm[1] + DY + nm[3] / 2 + 2], nu: [nu[0] + nu[2] / 2, nu[1] + DY + nu[3] / 2 + 12], name: pick(T.short[t], lg), num: String(M.counts[t] || 0), zero: !((M.counts[t] || 0) > 0) };
+      var at = GS.labelLayout({ cx: cx, cy: cy, rv: GRV, gap: PLAB.gap, w: PLAB.w, h: PLAB.h });
+      var labs = TYPES.map(function (t, i) {
+        var l = at[i][0] - PLAB.w / 2, tp = at[i][1] - PLAB.h / 2; // 묶음 상자 왼쪽 위 — 아이콘(위 가운데) · 판(아이콘 밑 10 겹침) · 이름 · 점수
+        return { t: t, box: [l, tp, PLAB.w, PLAB.h], ic: [at[i][0] - PLAB.icon / 2, tp, PLAB.icon, PLAB.icon], pl: [l, tp + PLAB.plTop, PLAB.w, PLAB.h - PLAB.plTop], nm: [at[i][0], tp + 75], nu: [at[i][0], tp + 116], name: pick(T.short[t], lg), num: String(M.counts[t] || 0), zero: !((M.counts[t] || 0) > 0) };
       });
       return { cx: cx, cy: cy, pts: pts, base: base, has: has, labs: labs, gb: { x: 282, y: 1193 + DY, w: 303, h: 352 } };
     }
-    var NAME_FONT = function () { return lg === 'en' ? "500 19px 'Do Hyeon', sans-serif" : "700 22px -apple-system, 'Apple SD Gothic Neo', 'Noto Sans KR', 'Malgun Gothic', sans-serif"; };
-    var NUM_FONT = "400 54px 'Do Hyeon', sans-serif";
+    var NAME_FONT = function () { return lg === 'en' ? "400 26px 'Do Hyeon', sans-serif" : "700 28px -apple-system, 'Apple SD Gothic Neo', 'Noto Sans KR', 'Malgun Gothic', sans-serif"; };
+    var NUM_FONT = "400 48px 'Do Hyeon', sans-serif";
+    var PL_FILL = 'rgba(6,10,38,.86)';
     function graphSvg() {
       var g = graphGeom(), f1 = function (p) { return p[0].toFixed(1) + ',' + p[1].toFixed(1); }, pts = g.pts.map(f1).join(' ');
       var s = '<svg class="rgraph" viewBox="' + [GB.x, GB.y, GB.w, GB.h].join(' ') + '" role="img" aria-label="' + esc(pick(T.graph, lg)) + '"><defs><clipPath id="gclip"><rect x="' + GB.x + '" y="' + GB.y + '" width="' + GB.w + '" height="' + GB.h + '" rx="40"/></clipPath>';
       FILLS.forEach(function (f, k) { if (typeof f === 'string') return; s += '<linearGradient id="jg' + k + '" x1="' + f[0] + '" y1="' + f[1] + '" x2="' + f[2] + '" y2="' + f[3] + '">' + f[4].map(function (st) { return '<stop offset="' + st[0] + '" stop-color="' + st[1] + '" stop-opacity="' + st[2] + '"/>'; }).join('') + '</linearGradient>'; });
-      s += '</defs><image href="img/g/riasec-bg.webp" x="' + GB.x + '" y="' + GB.y + '" width="' + GB.w + '" height="' + GB.h + '" preserveAspectRatio="none" clip-path="url(#gclip)"/>';
+      s += '</defs><image href="img/g/riasec-bg.webp" x="' + GB.x + '" y="' + GB.y + '" width="' + GB.w + '" height="' + GB.h + '" preserveAspectRatio="xMidYMid slice" clip-path="url(#gclip)"/>';
       s += '<rect x="' + (GB.x + 2) + '" y="' + (GB.y + 2) + '" width="' + (GB.w - 4) + '" height="' + (GB.h - 4) + '" rx="38" fill="none" stroke="#72dcff" stroke-width="4"/>';
       s += '<image href="img/g/graph-base.webp" x="' + g.gb.x + '" y="' + g.gb.y + '" width="' + g.gb.w + '" height="' + g.gb.h + '"/>';
       s += '<polygon class="rg-base" points="' + g.base.map(f1).join(' ') + '" fill="rgba(255,255,255,.16)" stroke="rgba(255,255,255,.55)" stroke-width="2" stroke-dasharray="6 6"/>';
@@ -247,10 +246,13 @@
         s += '<polygon points="' + pts + '" fill="none" stroke="#fff" stroke-width="4" stroke-linejoin="round"/>';
         g.pts.forEach(function (p, i) { s += g.labs[i].zero ? '<circle class="rg-zero" cx="' + p[0].toFixed(1) + '" cy="' + p[1].toFixed(1) + '" r="6" fill="#2a2470" stroke="#fff" stroke-width="3"/>' : '<circle cx="' + p[0].toFixed(1) + '" cy="' + p[1].toFixed(1) + '" r="7" fill="#fff"/>'; });
       }
+      var f2 = function (v) { return v.toFixed(1); };
       g.labs.forEach(function (l) {
-        s += '<image href="img/t/' + l.t + '.webp" x="' + l.ic[0] + '" y="' + l.ic[1] + '" width="52" height="52"/>';
-        s += '<text x="' + l.nm[0] + '" y="' + l.nm[1] + '" fill="#fff" text-anchor="middle" dominant-baseline="central" style="font:' + NAME_FONT() + '">' + esc(l.name) + '</text>';
-        s += '<text x="' + l.nu[0] + '" y="' + l.nu[1] + '" fill="' + JCOLOR[l.t] + '" text-anchor="middle" dominant-baseline="central" style="font:' + NUM_FONT + '">' + esc(l.num) + '</text>';
+        s += '<g class="glab" data-type="' + l.t + '" data-box="' + l.box.map(f2).join(',') + '" data-c="' + f2(g.cx) + ',' + f2(g.cy) + '">';
+        s += '<rect x="' + f2(l.pl[0] + 1.25) + '" y="' + f2(l.pl[1] + 1.25) + '" width="' + f2(l.pl[2] - 2.5) + '" height="' + f2(l.pl[3] - 2.5) + '" rx="20" fill="' + PL_FILL + '" stroke="' + rgba(JCOLOR[l.t], 0.55) + '" stroke-width="2.5"/>';
+        s += '<image href="img/t/' + l.t + '.webp" x="' + f2(l.ic[0]) + '" y="' + f2(l.ic[1]) + '" width="' + PLAB.icon + '" height="' + PLAB.icon + '"/>';
+        s += '<text class="gn" x="' + f2(l.nm[0]) + '" y="' + f2(l.nm[1]) + '" fill="#fff" text-anchor="middle" dominant-baseline="central" style="font:' + NAME_FONT() + '">' + esc(l.name) + '</text>';
+        s += '<text class="gv" x="' + f2(l.nu[0]) + '" y="' + f2(l.nu[1]) + '" fill="' + (GNUM[l.t] || JCOLOR[l.t]) + '" text-anchor="middle" dominant-baseline="central" style="font:' + NUM_FONT + '">' + esc(l.num) + '</text></g>';
       });
       return s + '</svg>';
     }
@@ -260,7 +262,8 @@
       var g = graphGeom(), s = w / GB.w, X = function (tx) { return x + (tx - GB.x) * s; }, Y = function (ty) { return y + (ty - GB.y) * s; };
       var path = function (ps) { ctx.beginPath(); ps.forEach(function (p, i) { if (i) ctx.lineTo(X(p[0]), Y(p[1])); else ctx.moveTo(X(p[0]), Y(p[1])); }); ctx.closePath(); };
       ctx.save(); rrect(ctx, x, y, w, GB.h * s, 40 * s); ctx.clip();
-      if (im['img/g/riasec-bg.webp']) ctx.drawImage(im['img/g/riasec-bg.webp'], x, y, w, GB.h * s); else { ctx.fillStyle = '#2a2470'; ctx.fillRect(x, y, w, GB.h * s); }
+      var bgi = im['img/g/riasec-bg.webp'];
+      if (bgi) { var k = Math.max(GB.w / bgi.naturalWidth, GB.h / bgi.naturalHeight), sw = GB.w / k, sh = GB.h / k; ctx.drawImage(bgi, (bgi.naturalWidth - sw) / 2, (bgi.naturalHeight - sh) / 2, sw, sh, x, y, w, GB.h * s); } else { ctx.fillStyle = '#2a2470'; ctx.fillRect(x, y, w, GB.h * s); } // 화면 SVG의 xMidYMid slice와 같게(비율 그대로 덮기)
       ctx.restore();
       ctx.lineWidth = 4 * s; ctx.strokeStyle = '#72dcff'; rrect(ctx, x + 2 * s, y + 2 * s, w - 4 * s, (GB.h - 4) * s, 38 * s); ctx.stroke();
       if (im['img/g/graph-base.webp']) ctx.drawImage(im['img/g/graph-base.webp'], X(g.gb.x), Y(g.gb.y), g.gb.w * s, g.gb.h * s);
@@ -279,9 +282,10 @@
       }
       ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
       g.labs.forEach(function (l) {
-        var ic = im['img/t/' + l.t + '.webp']; if (ic) ctx.drawImage(ic, X(l.ic[0]), Y(l.ic[1]), 52 * s, 52 * s);
+        rrect(ctx, X(l.pl[0] + 1.25), Y(l.pl[1] + 1.25), (l.pl[2] - 2.5) * s, (l.pl[3] - 2.5) * s, 20 * s); ctx.fillStyle = PL_FILL; ctx.fill(); ctx.lineWidth = 2.5 * s; ctx.strokeStyle = rgba(JCOLOR[l.t], 0.55); ctx.stroke();
+        var ic = im['img/t/' + l.t + '.webp']; if (ic) ctx.drawImage(ic, X(l.ic[0]), Y(l.ic[1]), PLAB.icon * s, PLAB.icon * s);
         ctx.fillStyle = '#fff'; ctx.font = NAME_FONT().replace(/(\d+)px/, function (a, n) { return (n * s).toFixed(2) + 'px'; }); ctx.fillText(l.name, X(l.nm[0]), Y(l.nm[1]));
-        ctx.fillStyle = JCOLOR[l.t]; ctx.font = NUM_FONT.replace(/(\d+)px/, function (a, n) { return (n * s).toFixed(2) + 'px'; }); ctx.fillText(l.num, X(l.nu[0]), Y(l.nu[1]));
+        ctx.fillStyle = GNUM[l.t] || JCOLOR[l.t]; ctx.font = NUM_FONT.replace(/(\d+)px/, function (a, n) { return (n * s).toFixed(2) + 'px'; }); ctx.fillText(l.num, X(l.nu[0]), Y(l.nu[1]));
       });
       return GB.h * s;
     }
